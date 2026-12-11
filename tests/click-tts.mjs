@@ -139,7 +139,7 @@ test('the shipped nose question keeps lexical ハ distinct from particles withou
     assert.equal(spoken(h).text, 'ゾウ、ハナがナガいです。');
     assert.equal(h.answers.length, 0, 'Listening to the question must not submit an answer');
     h.query('.opt[data-o="は"]').click();
-    assert.equal(spoken(h).text, 'わ', 'The standalone topic particle still needs wa');
+    assert.equal(spoken(h).text, 'ゾウはハナがナガいです。');
     h.query('#fb [data-tts-text]').click();
     assert.equal(spoken(h).text, 'ゾウはハナがナガいです。', 'Only post-answer playback may fill the blank');
     h.J.tts.say('鼻[はな]', { particle: true });
@@ -157,12 +157,122 @@ test('particle prompts, feedback, reference examples and matching contain no tim
   try {
     const catalog = JSON.stringify([h.J.PARTICLES, h.J.LEVELS, h.J.SPEED_EXTRA, h.J.SCRAMBLE, h.J.MATCH]);
     assert.doesNotMatch(catalog, /毎[日朝晩週月年]|今日|昨日|明日|来年|週末|[月火水木金土日]曜日|(?:[一二三四五六七八九十0-9]+|何)時|朝\[|今\[|あした|休\[やす\]みの日|每天|早上|明天|昨天|今天|星期|週末|假日|明年|幾點|特定時間/);
-    assert.deepEqual(Array.from(h.J.LEVELS, level => level.qs.length), [8, 9, 9, 10, 6, 8]);
+    assert.deepEqual(Array.from(h.J.LEVELS, level => level.qs.length), [10, 9, 9, 10, 10, 10]);
     assert.equal(h.J.SCRAMBLE.length, 24, 'Rewriting time-based questions must preserve the existing round length');
     assert.ok(h.J.MATCH[1].pairs.some(p => p.t.includes('上手[じょうず]です。')));
     assert.ok(!catalog.includes('上手[じょうず]い'), 'じょうず is a na-adjective, not じょうずい');
     assert.ok(!catalog.includes('お茶[おちゃ]'), 'The kana お is already outside the annotated kanji');
   } finally { h.close(); }
+});
+
+test('particle blanks are tight and every accepted choice is available', async () => {
+  const h = await harness(['data.js']);
+  try {
+    const questions = h.J.LEVELS.flatMap(l => l.qs).concat(h.J.SPEED_EXTRA);
+    assert.ok(questions.some(q => q.a === 'も'));
+    for (const q of questions) {
+      assert.doesNotMatch(q.q, /__\s/);
+      for (const a of h.J.particleAnswers(q)) assert.ok(q.opts.includes(a));
+    }
+  } finally { h.close(); }
+});
+
+test('particle grading respects the topic, focus and additive cues in the full bank', async () => {
+  const h = await harness(['data.js']);
+  try {
+    const keys = [
+      'は が は が が/も は は が/は も も',
+      'を を を を を を/は に で/では が',
+      'に に に に に/には に/には の で を',
+      'で/では で で で/を で で で/では に を で',
+      'の の の と と と も も も も',
+      'も が に/には も に/には の で を も も',
+      'を に/には に を が と に が に/には は を が'
+    ];
+    const groups = [...h.J.LEVELS.map(l => l.qs), h.J.SPEED_EXTRA];
+    assert.equal(groups.length, keys.length);
+    groups.forEach((qs, n) => {
+      const expected = keys[n].split(' ');
+      assert.equal(qs.length, expected.length);
+      qs.forEach((q, i) => {
+        assert.equal(new Set(q.opts).size, 4, q.q);
+        assert.deepEqual(Array.from(h.J.particleAnswers(q)), expected[i].split('/'), q.q);
+      });
+    });
+    const bread = h.J.MATCH[1].pairs.find(p => p.k === 'を');
+    assert.equal(h.J.util.strip(bread.t).replace(/\s+/, bread.k), 'パンを食べる。');
+  } finally { h.close(); }
+});
+
+test('the elephant exercise requires a topic marker in both games', async () => {
+  for (const mode of ['quiz', 'speed']) {
+    const h = await harness(['data.js', mode + '.js']);
+    try {
+      const q = h.J.LEVELS[0].qs.find(item => item.q.startsWith('象['));
+      h.J.LEVELS = [{ no: 1, title: '象', sub: '', qs: [q] }];
+      h.J.SPEED_EXTRA = [];
+      for (const pick of q.opts) {
+        h.route('#/play/' + mode);
+        h.query(mode === 'quiz' ? '[data-lv="1"]' : '#startBtn').click();
+        assert.match(h.query('.q-zh').textContent, /話題/);
+        h.query('.opt[data-o="' + pick + '"]').click();
+        assert.deepEqual(h.answers.at(-1), ['は', pick === 'は']);
+        assert.equal(h.stage.querySelectorAll('.opt.correct').length, 1);
+        assert.equal(h.query('.opt.correct').dataset.o, 'は');
+        assert.equal(spoken(h).text, 'ゾウはハナがナガいです。');
+        h.route('#/');
+      }
+    } finally { h.close(); }
+  }
+});
+
+test('all alternate particles score and replay in the applicable modes', async () => {
+  for (const mode of ['quiz', 'speed']) {
+    const h = await harness(['data.js', mode + '.js']);
+    try {
+      const questions = h.J.LEVELS.flatMap(l => l.qs);
+      if (mode === 'speed') questions.push(...h.J.SPEED_EXTRA);
+      h.J.SPEED_EXTRA = [];
+      for (const q of questions) {
+        for (const [pick, note] of Object.entries(q.other || {})) {
+          h.J.LEVELS = [{ no: 1, title: '助詞', sub: '', qs: [q] }];
+          h.route('#/play/' + mode);
+          h.query(mode === 'quiz' ? '[data-lv="1"]' : '#startBtn').click();
+          h.query('.opt[data-o="' + pick + '"]').click();
+          assert.deepEqual(h.answers.at(-1), [pick[0], true], q.q);
+          assert.equal(spoken(h).text, h.J.tts.reading(q.q.replace('__', pick)));
+          if (mode === 'quiz') assert.ok(h.query('#fb').textContent.includes(note));
+          h.route('#/');
+        }
+      }
+      assert.deepEqual(h.errors, []);
+    } finally { h.close(); }
+  }
+});
+
+test('rain question accepts が and も in both modes and reads the selected answer', async () => {
+  for (const mode of ['quiz', 'speed']) {
+    for (const pick of ['が', 'も', 'に']) {
+      const h = await harness(['data.js', mode + '.js']);
+      try {
+        const q = h.J.LEVELS[0].qs.find(item => item.q.startsWith('雨['));
+        h.J.LEVELS = [{ no: 1, title: '雨', sub: '', qs: [q] }];
+        h.J.SPEED_EXTRA = [];
+        h.route('#/play/' + mode);
+        h.query(mode === 'quiz' ? '[data-lv="1"]' : '#startBtn').click();
+        assert.equal(h.query('.blank').nextSibling.tagName, 'RUBY');
+        h.query('.opt[data-o="' + pick + '"]').click();
+        const ok = pick !== 'に', answer = ok ? pick : 'が';
+        assert.deepEqual(h.answers, [[answer, ok]]);
+        assert.equal(spoken(h).text, 'アメ' + answer + 'フっています。');
+        if (mode === 'quiz') {
+          assert.equal(h.stage.querySelectorAll('.opt.correct').length, 2);
+          assert.match(h.query('#fb').textContent, /雨も降っています/);
+        }
+        assert.deepEqual(h.errors, []);
+      } finally { h.close(); }
+    }
+  }
 });
 
 test('the bread question displays and reads the same sentence without a time modifier', async () => {
@@ -284,7 +394,7 @@ test('play promise rejection and synchronous audio failure cannot interrupt a ga
   } finally { h.close(); }
 });
 
-test('particle quiz reads only the visible blank prompt and the selected option without extra scoring', async () => {
+test('particle quiz reads the blank prompt and then the correct sentence without extra scoring', async () => {
   const h = await harness(['data.js', 'quiz.js']);
   try {
     const q = { q: '先生[せんせい]__　手紙[てがみ]を　書[か]きます。', a: 'に', opts: ['に', 'で', 'は', 'を'], zh: '寫信給老師。' };
@@ -296,7 +406,7 @@ test('particle quiz reads only the visible blank prompt and the selected option 
     assert.ok(!text.includes('センセイに'), 'Question playback must not fill the correct particle');
     assert.equal(h.answers.length, 0, 'Replay is not an answer');
     h.query('.opt[data-o="は"]').click();
-    assert.equal(spoken(h).text, 'わ');
+    assert.equal(spoken(h).text, 'センセイにテガミをカきます。');
     assert.deepEqual(h.answers, [['に', false]]);
     assert.deepEqual(h.errors, []);
   } finally { h.close(); }

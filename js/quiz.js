@@ -28,7 +28,7 @@
 
     stage.innerHTML = `<div class="panel narrow">
       <h2 class="center">選擇關卡</h2>
-      <p class="center section-note">每一關有 6～10 題，全對可以拿三顆星 ⭐</p>
+      <p class="center section-note">每關 9～10 題。請依中文提示和句型作答，有多個答案時選一個即可。全對可得三顆星 ⭐</p>
       <div class="level-grid">${cards}</div>
       <div class="btn-row">
         <button class="btn grey" data-go="#/">回主頁</button>
@@ -106,12 +106,15 @@
   function answer(btn, stage, lv, q) {
     U.$$('.opt', stage).forEach(b => b.disabled = true);
     const pick = btn.dataset.o;
-    JPQ.tts?.say(pick, { particle: true, trigger: btn });
-    const ok = pick === q.a;
+    const answers = JPQ.particleAnswers(q);
+    const ok = answers.includes(pick);
+    const spoken = ok ? pick : q.a;
+    const sentence = q.q.replace('__', spoken);
+    JPQ.tts?.say(sentence, { trigger: btn });
     const fb = U.$('#fb', stage);
 
     U.$$('.opt', stage).forEach(b => {
-      if (b.dataset.o === q.a) b.classList.add('correct');
+      if (answers.includes(b.dataset.o)) b.classList.add('correct');
       else if (b === btn) b.classList.add('wrong');
       else b.classList.add('dim');
     });
@@ -120,12 +123,14 @@
     else { state.wrong++; JPQ.sfx.wrong(); }
 
     /* 記錄學習統計：這題的助詞 + 對錯 */
-    JPQ.stats.answer(q.a, ok);
+    JPQ.stats.answer(JPQ.particleStatKey(spoken), ok);
 
     fb.className = 'fb show ' + (ok ? 'ok' : 'no');
-    fb.innerHTML = `<strong>${ok ? '答對了！' : '正確答案是「' + q.a + '」'}</strong>
-                    <p>${U.ruby(q.tip || '')}</p>
-                    ${JPQ.tts?.control(q.q.replace(/__/, q.a), '聽完整句子') || ''}`;
+    const label = answers.map(a => '「' + a + '」').join('、');
+    const tips = answers.map(a => a === q.a ? q.tip : q.other[a]).filter(Boolean);
+    fb.innerHTML = `<strong>${ok ? '答對了！' + (answers.length > 1 ? label + ' 都可以。' : '') : '正確答案是' + label}</strong>
+                    ${tips.map(tip => '<p>' + U.ruby(tip) + '</p>').join('')}
+                    ${JPQ.tts?.control(sentence, '聽完整句子') || ''}`;
     JPQ.tts?.bind(fb);
 
     U.$('#nextRow', stage).style.display = 'flex';

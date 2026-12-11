@@ -54,7 +54,7 @@
           </button>`).join('')}
         <span class="mid-label" style="grid-row:1">配對 →</span>
         ${right.map((p, i) => `<button class="mtile" data-side="R" data-k="${p.k}" style="grid-row:${i + 1}">
-            <span class="ptext">${U.ruby(p.t)}</span>
+            <span class="ptext">${U.ruby(p.t)}${p.hint ? '<br><small>' + p.hint + '</small>' : ''}</span>
           </button>`).join('')}
       </div>
     </div>`;

@@ -21,7 +21,7 @@
     stage.innerHTML = `<div class="panel narrow center">
       <h2>快速搶答</h2>
       <p class="section-note" style="margin-top:10px">
-        45 秒內盡量答對更多題目。<br>
+        請依中文提示選助詞，限時 45 秒。<br>
         答對 +10 分，連擊每多一題再 +2 分（最高 +10）。<br>
         答錯扣 3 秒，連擊歸零。
       </p>
@@ -75,9 +75,11 @@
 
     function hit(btn, redraw, finish) {
       if (!playing) return;
-      JPQ.tts?.say(btn.dataset.o, { particle: true, trigger: btn });
+      const answers = JPQ.particleAnswers(st.cur);
+      const ok = answers.includes(btn.dataset.o);
+      const spoken = ok ? btn.dataset.o : st.cur.a;
+      JPQ.tts?.say(st.cur.q.replace('__', spoken), { trigger: btn });
       U.$$('#opts .opt', stage).forEach(b => b.disabled = true);
-      const ok = btn.dataset.o === st.cur.a;
       if (ok) {
         st.right++;
         st.combo++;
@@ -92,11 +94,11 @@
         st.left = Math.max(0, st.left - 3);
         btn.classList.add('wrong');
         U.$$('#opts .opt', stage).forEach(b => {
-          if (b.dataset.o === st.cur.a) b.classList.add('correct');
+          if (answers.includes(b.dataset.o)) b.classList.add('correct');
         });
         JPQ.sfx.wrong();
       }
-      JPQ.stats.answer(st.cur.a, ok);
+      JPQ.stats.answer(JPQ.particleStatKey(spoken), ok);
       paint();
       st.i++;
       pending = setTimeout(() => {
