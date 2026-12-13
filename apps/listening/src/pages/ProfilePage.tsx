@@ -15,11 +15,12 @@ import type { TranslationKey } from "../i18n";
 
 interface Props {
   onBack: () => void;
+  onOpenRecording: () => void;
 }
 
 type Tab = "profile" | "settings" | "import";
 
-export function ProfilePage({ onBack }: Props) {
+export function ProfilePage({ onBack, onOpenRecording }: Props) {
   const {
     profile,
     games,
@@ -214,7 +215,9 @@ export function ProfilePage({ onBack }: Props) {
         </>
       ) : null}
 
-      {tab === "settings" ? <SettingsPage onBack={onBack} /> : null}
+      {tab === "settings" ? (
+          <SettingsPage onBack={onBack} onOpenRecording={onOpenRecording} />
+        ) : null}
       {tab === "import" ? <ImportPage onBack={onBack} /> : null}
 
       <div className="btn-row" style={{ marginTop: 4 }}>

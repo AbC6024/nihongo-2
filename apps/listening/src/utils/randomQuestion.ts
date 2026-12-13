@@ -1,4 +1,4 @@
-import type { Question } from "../types/question";
+import type { Question, WordQuestion } from "../types/question";
 import type { MistakeEntry } from "../types/game";
 import { canonicalCategory, lessonNumberFromCategory, sortCategories } from "./categories";
 import { shuffleWithRandom } from "./date";
@@ -293,3 +293,21 @@ export function composeDailyQuestionIds(
 export const DAILY_TOTAL_QUESTIONS_COUNT = 10;
 /** 前半段來自一般題庫的題數。 */
 export const DAILY_FIRST_HALF_COUNT = DAILY_TOTAL_QUESTIONS_COUNT / 2;
+
+/**
+ * 單字題庫範圍選項。
+ */
+export type WordRange = "100" | "300" | "500" | "all";
+
+/**
+ * 依照課本順序累積篩選單字題庫。
+ * 題庫已依照第1～12課順序排列，這裡取前 N 題。
+ * 若題庫不足 N 題，則使用全部可用題數。
+ */
+export function filterWordsByRange(
+  words: WordQuestion[],
+  range: WordRange,
+): WordQuestion[] {
+  const limit = range === "all" ? words.length : Number(range);
+  return words.slice(0, Math.min(limit, words.length));
+}

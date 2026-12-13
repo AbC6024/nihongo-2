@@ -24,6 +24,7 @@ import { MINNA_LESSONS } from "../data/minnaBankLoaded";
 
 interface Props {
   onBack: () => void;
+  onOpenRecording: () => void;
 }
 
 const IMAGE_MODE_KEYS: Record<ImageMode, TranslationKey> = {
@@ -32,7 +33,7 @@ const IMAGE_MODE_KEYS: Record<ImageMode, TranslationKey> = {
   disabled: "imageModeDisabled",
 };
 
-export function SettingsPage({ onBack }: Props) {
+export function SettingsPage({ onBack, onOpenRecording }: Props) {
   const { settings, updateSettings, storageWarning, resetEverything, exportBackup, importBackup } =
     useAppStore();
   const { t, locale } = useI18n();
@@ -63,7 +64,7 @@ export function SettingsPage({ onBack }: Props) {
                 aria-pressed={settings.duration === value}
                 onClick={() => updateSettings({ duration: value as GameDuration })}
               >
-                {durationLabel(value / 60)}
+                {durationLabel((value as number) / 60)}
               </button>
             ))}
           </div>
@@ -305,6 +306,20 @@ export function SettingsPage({ onBack }: Props) {
             : t("ttsUnsupported")}
         </p>
         <p className="note">{t("accentNote")}</p>
+      </section>
+
+      <section className="panel">
+        <h2 className="panel__title">{t("recordingSection")}</h2>
+        <p className="note">{t("recordingSectionDesc")}</p>
+        <div className="btn-row">
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={onOpenRecording}
+          >
+            {t("recordingManage")}
+          </button>
+        </div>
       </section>
 
       <section className="panel">

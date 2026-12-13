@@ -61,7 +61,11 @@ function asNumber(value: unknown, fallback = 0): number {
 function sanitizeSettings(raw: unknown): GameSettings {
   const merged: GameSettings = { ...DEFAULT_SETTINGS };
   if (!isRecord(raw)) return merged;
-  if (raw.duration === 60 || raw.duration === 120 || raw.duration === 180) merged.duration = raw.duration;
+  if (raw.duration === 60 || raw.duration === 120 || raw.duration === 180 || raw.duration === "unlimited") merged.duration = raw.duration;
+  if (raw.wordRange === "100" || raw.wordRange === "300" || raw.wordRange === "500" || raw.wordRange === "all") merged.wordRange = raw.wordRange;
+  if (typeof raw.customQuestionCount === "number" && Number.isFinite(raw.customQuestionCount) && raw.customQuestionCount >= 1) {
+    merged.customQuestionCount = Math.floor(raw.customQuestionCount);
+  }
   if (raw.inputMethod === "romaji" || raw.inputMethod === "kana") merged.inputMethod = raw.inputMethod;
   if (raw.language === "zh-TW" || raw.language === "ja" || raw.language === "en") {
     merged.language = raw.language;

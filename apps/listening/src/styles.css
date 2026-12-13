@@ -1058,6 +1058,25 @@ button:disabled {
   }
 }
 
+.chip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.recording-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.recording-item__japanese { font-size: 1.25rem; font-weight: 700; }
+.recording-item__meta { color: var(--ink-soft); font-size: .875rem; }
+.recording-item__actions, .recording-indicator { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.recording-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+
 /* 極窄螢幕：標題縮得更小，確保語言選單一定放得下 */
 @media (max-width: 340px) {
   .topbar__title {

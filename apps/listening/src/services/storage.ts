@@ -119,7 +119,13 @@ function sanitizeSettings(raw: unknown): GameSettings {
   if (!isRecord(raw)) return { ...DEFAULT_SETTINGS };
   const merged: GameSettings = { ...DEFAULT_SETTINGS };
   const duration = raw.duration;
-  if (duration === 60 || duration === 120 || duration === 180) merged.duration = duration;
+  if (duration === 60 || duration === 120 || duration === 180 || duration === "unlimited") merged.duration = duration;
+  if (raw.wordRange === "100" || raw.wordRange === "300" || raw.wordRange === "500" || raw.wordRange === "all") {
+    merged.wordRange = raw.wordRange;
+  }
+  if (typeof raw.customQuestionCount === "number" && Number.isFinite(raw.customQuestionCount) && raw.customQuestionCount >= 1) {
+    merged.customQuestionCount = Math.floor(raw.customQuestionCount);
+  }
   if (raw.inputMethod === "romaji" || raw.inputMethod === "kana") {
     merged.inputMethod = raw.inputMethod;
   }

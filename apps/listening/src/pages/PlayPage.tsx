@@ -3,7 +3,7 @@ import { useAppStore } from "../store/AppStore";
 import { useQuizEngine, type EngineResult } from "../hooks/useQuizEngine";
 import { GameShell } from "../components/GameShell";
 import { ResultView } from "../components/ResultView";
-import { buildSessionQuestions, filterQuestions } from "../utils/randomQuestion";
+import { buildSessionQuestions, filterWordsByRange } from "../utils/randomQuestion";
 import { playQuestionAudio } from "../services/speech";
 import { playSfx } from "../services/sfx";
 import { calculateAccuracy } from "../utils/scoring";
@@ -28,13 +28,10 @@ export function PlayPage({ mode, onExit, onReview }: Props) {
   const recordedRef = useRef(false);
   const [result, setResult] = useState<EngineResult | null>(null);
 
-  /** 篩選後的題庫（依課次）。 */
+  /** 篩選後的題庫（依題庫範圍：前100/前300/前500/全部）。 */
   const pool = useMemo(() => {
-    const base = allWords;
-    return filterQuestions(base, {
-      lessons: settings.lessons.length > 0 ? settings.lessons : [],
-    });
-  }, [mode, allWords, settings.lessons]);
+    return filterWordsByRange(allWords, settings.wordRange);
+  }, [allWords, settings.wordRange]);
 
   /**
    * 這一局的題目順序。
@@ -59,12 +56,17 @@ export function PlayPage({ mode, onExit, onReview }: Props) {
     [settings],
   );
 
+  // 「不限時間」時不設定時間限制（timeLimitSeconds = 0）。
+  const timeLimitSeconds =
+    typeof settings.duration === "number" ? settings.duration : 0;
+
   const engine = useQuizEngine(
     {
       mode,
       settings,
       questions: sessionQuestions,
-      timeLimitSeconds: settings.duration,
+      ordered: true,
+      timeLimitSeconds,
       skipPenalty: true,
       autoSpeak: true,
     },
@@ -83,7 +85,7 @@ export function PlayPage({ mode, onExit, onReview }: Props) {
           endedAt: new Date().toISOString(),
           localDate: toLocalDateKey(),
           gameMode: mode,
-          durationSeconds: settings.duration,
+          durationSeconds: typeof settings.duration === "number" ? settings.duration : 0,
           score: finished.score,
           answered: finished.answered,
           correct: finished.correct,
@@ -139,8 +141,8 @@ export function PlayPage({ mode, onExit, onReview }: Props) {
       showImageHintDuringPlay={settings.showImageHintDuringPlay}
       settings={settings}
       onSpeechSpeedChange={(speed) => updateSettings({ speechSpeed: speed })}
-      timed
-      totalQuestions={null}
+      timed={timeLimitSeconds > 0}
+      totalQuestions={engine.totalQuestions}
       progressLabel={`${engine.answeredCount}`}
       onExit={onExit}
       renderCard={(question) =>

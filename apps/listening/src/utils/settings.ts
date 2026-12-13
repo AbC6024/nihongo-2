@@ -8,6 +8,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   language: "zh-TW" as LocaleCode,
   lessons: [],
   categories: [],
+  wordRange: "all",
+  customQuestionCount: null,
   revealCorrectMs: 1000,
   revealSkipMs: 900,
   reviewRevealMs: 10_000,

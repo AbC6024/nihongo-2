@@ -192,7 +192,7 @@ export function GameShell({
 
       <div className="card">
         <p className="card__eyebrow">
-          {[blankLabel, question.difficulty, question.category].filter(Boolean).join(" · ")}
+          {blankLabel} · {question.difficulty} · {question.category}
         </p>
         {renderCard(question)}
         <div className="btn-row" style={{ justifyContent: "center", marginTop: 14 }}>

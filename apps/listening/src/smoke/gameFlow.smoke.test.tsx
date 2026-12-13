@@ -76,15 +76,17 @@ function GameHarness({
   pool = DEFAULT_POOL,
   mode = "word",
   onFinish,
+  customQuestionCount = null,
 }: {
   pool?: Question[];
   mode?: "word" | "daily" | "review";
   onFinish?: (result: EngineResult) => void;
+  customQuestionCount?: number | null;
 }) {
   const engine = useQuizEngine(
     {
       mode,
-      settings,
+      settings: { ...settings, customQuestionCount },
       questions: pool,
       ordered: mode === "daily",
       timeLimitSeconds: mode === "word" ? 60 : 0,
@@ -181,6 +183,23 @@ describe("一般單字模式（jsdom 實測流程）", () => {
     expect(latestEngine?.question?.id).toBe(secondId);
     expect(latestEngine?.answeredCount).toBe(1);
     expect(latestEngine?.score).toBe(100);
+  });
+
+  it("finishes after exactly the custom count and allows a fresh restart", async () => {
+    vi.useFakeTimers();
+    renderGame({ customQuestionCount: 2 });
+    await waitReady();
+    answer(currentWord().romaji);
+    await tick(30);
+    expect(latestEngine?.phase).toBe("PLAYING");
+    answer(currentWord().romaji);
+    await tick(30);
+    expect(latestEngine?.phase).toBe("GAME_OVER");
+    expect(latestResult?.answered).toBe(2);
+    act(() => latestEngine?.restart());
+    await waitReady();
+    expect(latestEngine?.phase).toBe("PLAYING");
+    expect(latestEngine?.answeredCount).toBe(0);
   });
   it("第一次答對 +100", async () => {
     renderGame({ pool: [BUILTIN_WORDS[0]] });

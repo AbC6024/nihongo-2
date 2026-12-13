@@ -231,6 +231,12 @@ export function useQuizEngine(
 
   const enterQuestion = useCallback(
     (index: number, autoSpeakNext: boolean) => {
+      // 自訂題數限制：達到設定題數後自動結束
+      const customLimit = mode === "word" ? settings.customQuestionCount : null;
+      if (customLimit != null && index >= customLimit) {
+        finalize();
+        return;
+      }
       const next = takeNext(index);
       if (!next) {
         finalize();
@@ -249,7 +255,7 @@ export function useQuizEngine(
         void speakRef.current(next);
       }
     },
-    [takeNext, finalize, cancelDeferredSpeak],
+    [takeNext, finalize, cancelDeferredSpeak, settings.customQuestionCount, mode],
   );
 
   const startGame = useCallback(() => {
@@ -417,6 +423,7 @@ export function useQuizEngine(
       const nextWrong = wrongAttempts + 1;
       setWrongAttempts(nextWrong);
       setWrongCount((prev) => prev + 1);
+
       setPhase("WRONG");
       phaseRef.current = "WRONG";
       callbacksRef.current.onWrongRegistered(current.id, mode, false);
@@ -569,6 +576,11 @@ export function useQuizEngine(
     phaseRef.current = "READY";
   }, [clearAutoNext]);
 
+  const totalQuestions =
+    mode === "word" && settings.customQuestionCount != null
+      ? Math.min(pool.length, settings.customQuestionCount)
+      : pool.length;
+
   return {
     phase,
     question,
@@ -591,7 +603,7 @@ export function useQuizEngine(
     replayAudio,
     isSettled,
     questionIndex,
-    totalQuestions: pool.length,
+    totalQuestions,
     finishedResult,
     endGame,
     restart,

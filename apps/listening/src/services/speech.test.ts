@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { playQuestionAudio, playText, speechTextFor, stopAllAudio } from "./speech";
 import { DEFAULT_SPEECH_RATE_CONFIG, resolveSpeechRate } from "../utils/speechRate";
 import type { WordQuestion } from "../types/question";
+import { getRecording } from "./recordingStorage";
+vi.mock("./recordingStorage", () => ({ getRecording: vi.fn(async () => null) }));
 
 const spoken: { text: string; rate: number }[] = [];
 let speakSpy: ReturnType<typeof vi.fn>;
@@ -88,6 +90,24 @@ describe("playQuestionAudio 語速", () => {
 
   it("prefers complete sentence kana over kanji and the blank answer reading", () => {
     expect(speechTextFor({ id: "kana-sentence", sentence: "私は本を読みます。", displaySentence: "私は＿＿＿を読みます。", answer: "本", kana: "ほん", fullSentenceKana: "わたしはほんをよみます。", difficulty: "N5", category: "c", answerType: "word" })).toBe("わたしはほんをよみます。");
+  });
+
+  it("plays a saved recording before TTS even without an attached playerAudio field", async () => {
+    vi.mocked(getRecording).mockResolvedValueOnce("data:audio/webm;base64,test");
+    const result = await playQuestionAudio(word("ねこ"), { useAudioFiles: false });
+    expect(getRecording).toHaveBeenCalledWith("ねこ");
+    expect(result).toBe("audio-file");
+    expect(spoken).toHaveLength(0);
+  });
+
+  it("does not start a recording lookup result after leaving the game", async () => {
+    let resolveRecording!: (value: string | null) => void;
+    vi.mocked(getRecording).mockReturnValueOnce(new Promise(resolve => { resolveRecording = resolve; }));
+    const pending = playQuestionAudio(word("ねこ"), { useAudioFiles: false });
+    stopAllAudio();
+    resolveRecording(null);
+    expect(await pending).toBe("unavailable");
+    expect(spoken).toHaveLength(0);
   });
   it("短單字使用 75% 基準語速", async () => {
     await playQuestionAudio(word("ねこ"), { useAudioFiles: false });

@@ -435,7 +435,7 @@ describe("音效設定介面", () => {
     let current: GameSettings | null = null;
     function Body() {
       current = useAppStore().settings;
-      return createElement(SettingsPage, { onBack: () => {} });
+      return createElement(SettingsPage, { onBack: () => {}, onOpenRecording: () => {} });
     }
     mount(createElement(AppStoreProvider, null, createElement(Body)));
     await tick(20);

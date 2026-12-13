@@ -20,6 +20,8 @@ export interface WordQuestion {
   category: string;
   partOfSpeech?: string;
   acceptedAnswers?: string[];
+  /** 額外可接受的漢字表記（例如「しずかな」可接受「静かな》）。 */
+  kanjiAnswers?: string[];
   example?: string;
   audio?: string | null;
   image?: string | null;
@@ -38,6 +40,8 @@ export interface WordQuestion {
    */
   speechRate?: number;
   source?: string;
+  /** 玩家自行錄製的語音 data URL（base64）。若有，優先於 TTS 播放。 */
+  playerAudio?: string | null;
 }
 
 export interface SentenceQuestion {
@@ -49,6 +53,8 @@ export interface SentenceQuestion {
   romaji?: string;
   /** 完整句子的假名讀音（用於 TTS 語音播放，避免漢字多音字讀錯）。 */
   fullSentenceKana?: string;
+  /** 額外可接受的漢字表記。 */
+  kanjiAnswers?: string[];
   acceptedAnswers?: string[];
   meaning?: string;
   difficulty: Difficulty;
@@ -58,6 +64,8 @@ export interface SentenceQuestion {
   image?: string | null;
   accentVerified?: boolean;
   source?: string;
+  /** 玩家自行錄製的語音 data URL（base64）。若有，優先於 TTS 播放。 */
+  playerAudio?: string | null;
 }
 
 export type Question = WordQuestion | SentenceQuestion;

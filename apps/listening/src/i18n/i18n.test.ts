@@ -66,7 +66,8 @@ describe("翻譯完整性", () => {
         "{current}", "{best}", "{correct}", "{accuracy}", "{level}", "{category}",
         "{wrong}", "{version}", "{size}", "{source}", "{text}", "{max}",
         "{words}", "{sentences}", "{status}", "{skipped}",
-        "{name}", "{mistakes}", "{games}", "{days}", "{error}"];
+        "{name}", "{mistakes}", "{games}", "{days}", "{error}",
+        "{count}", "{total}"];
       const bad = zhKeys.filter((key) => {
         const value = dictionary[key];
         const matches = value.match(/\{[a-zA-Z]+\}/g) ?? [];

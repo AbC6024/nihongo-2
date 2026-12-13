@@ -10,7 +10,7 @@ export type GameMode = "word" | "sentence" | "review" | "daily";
 
 export type InputMethod = "romaji" | "kana";
 
-export type GameDuration = 60 | 120 | 180;
+export type GameDuration = 60 | 120 | 180 | "unlimited";
 
 export type GameState =
   | "HOME"
@@ -88,6 +88,10 @@ export interface GameSettings {
   lessons: number[];
   /** 已選擇的分類（保留相容性，目前未使用）。 */
   categories: string[];
+  /** 單字題庫範圍："100" | "300" | "500" | "all"。空陣列表示全部。 */
+  wordRange: "100" | "300" | "500" | "all";
+  /** 一般練習自訂題數；undefined 表示使用全部可用題數。 */
+  customQuestionCount: number | null;
   revealCorrectMs: number;
   revealSkipMs: number;
   reviewRevealMs: number;
@@ -106,7 +110,7 @@ export interface GameSettings {
   sfxEnabled: boolean;
   /** 提示音效音量（0～1）。 */
   sfxVolume: number;
-  /** 題目語音總倍率：1（正常）或 0.5（慢速）。 */
+  /** 題目語音總倍率：1（正常）或 0.5 或 0.25（慢速）。 */
   speechSpeed: SpeechSpeedMultiplier;
 }
 

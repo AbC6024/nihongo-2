@@ -73,11 +73,12 @@ export interface MatchableAnswer {
   kana?: string | null;
   japanese?: string | null;
   acceptedAnswers?: string[];
+  kanjiAnswers?: string[];
 }
 
 /**
  * 取得某題目可接受的答案字串集合。
- * 只包含題目資料明確提供的值。
+ * 只包含題目資料明確提供的值（日文、假名、羅馬字、接受的漢字表記等）。
  */
 export function buildAcceptedSet(answer: MatchableAnswer): string[] {
   const raw: string[] = [];
@@ -85,6 +86,7 @@ export function buildAcceptedSet(answer: MatchableAnswer): string[] {
   if (answer.kana) raw.push(answer.kana);
   if (answer.romaji) raw.push(answer.romaji);
   if (Array.isArray(answer.acceptedAnswers)) raw.push(...answer.acceptedAnswers);
+  if (Array.isArray(answer.kanjiAnswers)) raw.push(...answer.kanjiAnswers);
   return raw.map((value) => value.trim()).filter((value) => value.length > 0);
 }
 

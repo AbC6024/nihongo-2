@@ -2,12 +2,7 @@ import { useMemo, useState } from "react";
 import { useAppStore } from "../store/AppStore";
 import type { GameDuration, InputMethod } from "../types/game";
 import { DURATION_VALUES, INPUT_METHOD_VALUES } from "../utils/settings";
-import { filterQuestions } from "../utils/randomQuestion";
-import {
-  MINNA_LESSONS,
-  MINNA_WORDS,
-  LESSON_COUNTS,
-} from "../data/minnaBankLoaded";
+import { filterWordsByRange } from "../utils/randomQuestion";
 import { SpeechNotice } from "../components/AudioButton";
 import { Avatar } from "../components/Avatar";
 import { useI18n, LOCALE_INPUT_METHOD, LOCALE_DURATION, BRAND_TITLE } from "../i18n";
@@ -25,42 +20,25 @@ export function HomePage({
   onOpenMistakes,
   onOpenProfile,
 }: Props) {
-  const { settings, updateSettings, mistakes, profile } = useAppStore();
+  const { settings, updateSettings, mistakes, profile, allWords } = useAppStore();
   const { t, locale } = useI18n();
   const [showFilters, setShowFilters] = useState(false);
 
-  // 課次篩選：依 settings.lessons 篩選題庫
-  const wordPool = useMemo(
-    () =>
-      filterQuestions(MINNA_WORDS, {
-        lessons: settings.lessons.length > 0 ? settings.lessons : [],
-      }),
-    [settings.lessons],
-  );
+  // 題庫範圍：依 settings.wordRange 篩選題庫（前100/前300/前500/全部）
+  const wordPool = useMemo(() => {
+    return filterWordsByRange(allWords, settings.wordRange);
+  }, [allWords, settings.wordRange]);
 
   const mistakeCount = Object.keys(mistakes).length;
 
   const inputLabels = LOCALE_INPUT_METHOD[locale];
   const durationLabel = LOCALE_DURATION[locale];
 
-  const toggleLesson = (lessonNumber: number) => {
-    const next = settings.lessons.includes(lessonNumber)
-      ? settings.lessons.filter((item) => item !== lessonNumber)
-      : [...settings.lessons, lessonNumber];
-    updateSettings({ lessons: next });
-  };
-
-  const selectAllLessons = () => {
-    updateSettings({ lessons: MINNA_LESSONS.map((l) => l.number) });
-  };
-
-  const clearAllLessons = () => {
-    updateSettings({ lessons: [] });
-  };
-
-  const hasAnyLesson = settings.lessons.length > 0;
-  const selectedLessonCount = settings.lessons.length;
-  const totalLessonCount = MINNA_LESSONS.length;
+  const hasAnyWords = wordPool.length > 0;
+  const wordCountLimit =
+    settings.customQuestionCount != null
+      ? Math.min(settings.customQuestionCount, wordPool.length)
+      : wordPool.length;
 
   return (
     <div>
@@ -86,7 +64,7 @@ export function HomePage({
           type="button"
           className="mode-card"
           onClick={onStartWord}
-          disabled={!hasAnyLesson || wordPool.length === 0}
+          disabled={!hasAnyWords}
         >
           <span className="mode-card__title">{t("modeWord")}</span>
           <span className="mode-card__desc">{t("modeWordDesc")}</span>
@@ -109,21 +87,63 @@ export function HomePage({
       <section className="panel">
         <h2 className="panel__title">{t("practiceSettings")}</h2>
 
+        {/* 時間設定：可展開/收合 */}
         <div className="field">
-          <span className="field__label">{t("labelDuration")}</span>
-          <div className="segmented" role="group" aria-label={t("labelDuration")}>
-            {DURATION_VALUES.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className="segmented__item"
-                aria-pressed={settings.duration === value}
-                onClick={() => updateSettings({ duration: value as GameDuration })}
-              >
-                {durationLabel(value / 60)}
-              </button>
-            ))}
+          <div className="field__row" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span className="field__label">{t("labelDuration")}</span>
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() => setShowFilters((prev) => !prev)}
+              aria-expanded={showFilters}
+            >
+              {showFilters ? t("collapseFilters") : t("expandFilters")}
+            </button>
           </div>
+          {showFilters ? (
+            <div className="chip-set" style={{ marginTop: 8 }}>
+              {DURATION_VALUES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="chip"
+                  style={{
+                    background:
+                      settings.duration === value ? "var(--accent)" : "var(--surface)",
+                    color:
+                      settings.duration === value ? "#fff" : "var(--ink-soft)",
+                    borderColor:
+                      settings.duration === value ? "var(--accent)" : "var(--line)",
+                  }}
+                  aria-pressed={settings.duration === value}
+                  onClick={() => updateSettings({ duration: value as GameDuration })}
+                >
+                  {durationLabel((value as number) / 60)}
+                </button>
+              ))}
+              {/* 不限時間選項 */}
+              <button
+                type="button"
+                className="chip"
+                style={{
+                  background:
+                    settings.duration === "unlimited"
+                      ? "var(--accent)"
+                      : "var(--surface)",
+                  color:
+                    settings.duration === "unlimited" ? "#fff" : "var(--ink-soft)",
+                  borderColor:
+                    settings.duration === "unlimited"
+                      ? "var(--accent)"
+                      : "var(--line)",
+                }}
+                aria-pressed={settings.duration === "unlimited"}
+                onClick={() => updateSettings({ duration: "unlimited" as GameDuration })}
+              >
+                {t("durationUnlimited")}
+              </button>
+            </div>
+          ) : null}
         </div>
 
         <div className="field">
@@ -144,71 +164,36 @@ export function HomePage({
         </div>
 
         <div className="field">
-          <span className="field__label">
-            選擇課程（{wordPool.length} 題）
-          </span>
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={() => setShowFilters((prev) => !prev)}
-            aria-expanded={showFilters}
-          >
-            {showFilters ? t("collapseFilters") : t("expandFilters")}
-          </button>
-          {showFilters ? (
-            <div style={{ marginTop: 10, maxHeight: 300, overflowY: "auto" }}>
-              {/* 全選／取消全選 */}
-              <div className="chip-set" style={{ marginBottom: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className="chip"
-                  onClick={selectAllLessons}
-                  disabled={selectedLessonCount === totalLessonCount}
-                >
-                  全選
-                </button>
-                <button
-                  type="button"
-                  className="chip"
-                  onClick={clearAllLessons}
-                  disabled={selectedLessonCount === 0}
-                >
-                  取消全選
-                </button>
-              </div>
-
-              {/* 課程選擇 */}
-              <div className="chip-set">
-                {MINNA_LESSONS.map((lesson) => {
-                  const active = settings.lessons.includes(lesson.number);
-                  const count = LESSON_COUNTS[lesson.number] ?? 0;
-                  return (
-                    <button
-                      key={lesson.number}
-                      type="button"
-                      className="chip"
-                      style={{
-                        background: active ? "var(--accent)" : "var(--surface)",
-                        color: active ? "#fff" : "var(--ink-soft)",
-                        borderColor: active ? "var(--accent)" : "var(--line)",
-                      }}
-                      aria-pressed={active}
-                      aria-label={`${lesson.name}（${count} 題）`}
-                      onClick={() => toggleLesson(lesson.number)}
-                    >
-                      {lesson.name}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {!hasAnyLesson ? (
-                <p className="note" style={{ marginTop: 8 }}>
-                  請至少選擇一個課程才能開始練習
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+          <span className="field__label">{t("wordRangeLabel")}</span>
+          <div className="chip-set" role="group" aria-label={t("wordRangeLabel")}>
+            {(["100", "300", "500", "all"] as const).map(range => (
+              <button key={range} type="button" className="chip"
+                aria-pressed={settings.wordRange === range}
+                onClick={() => updateSettings({ wordRange: range })}>
+                {range === "all" ? t("wordRangeAll") : t("wordRangeFirst", { n: range })}
+              </button>
+            ))}
+          </div>
+        </div>
+        {/* 題數設定 */}
+        <div className="field">
+          <span className="field__label">{t("labelQuestionCount")}</span>
+          <div className="field__input-row" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input
+              type="number"
+              min="1"
+              max={wordPool.length}
+              value={wordCountLimit}
+              onChange={(event) => {
+                const val = Number(event.target.value);
+                if (Number.isNaN(val) || val < 1) return;
+                updateSettings({ customQuestionCount: Math.min(Math.floor(val), wordPool.length) });
+              }}
+            />
+            <span className="note">
+              {t("questionCountHint", { max: wordPool.length })}
+            </span>
+          </div>
         </div>
 
         <div className="btn-row">
@@ -216,13 +201,13 @@ export function HomePage({
             type="button"
             className="btn btn--primary"
             onClick={onStartWord}
-            disabled={!hasAnyLesson || wordPool.length === 0}
+            disabled={!hasAnyWords}
             style={{ flex: 1 }}
           >
             {t("startWordMode")}
           </button>
         </div>
-        {!hasAnyLesson || wordPool.length === 0 ? (
+        {!hasAnyWords ? (
           <p className="note" style={{ marginTop: 8 }}>
             {t("noWordsInFilter")}
           </p>

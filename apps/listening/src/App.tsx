@@ -7,6 +7,7 @@ import { MistakesPage } from "./pages/MistakesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { ImportPage } from "./pages/ImportPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { RecordingPage } from "./pages/RecordingPage";
 import { I18nProvider, useI18n } from "./i18n";
 import { BRAND_TITLE } from "./i18n/brand";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
@@ -21,6 +22,7 @@ export type Route =
   | { name: "review" }
   | { name: "reviewMistakes" }
   | { name: "mistakes" }
+  | { name: "recording" }
   | { name: "settings" }
   | { name: "import" }
   | { name: "profile" };
@@ -31,6 +33,7 @@ const ROUTE_NAMES: Route["name"][] = [
   "review",
   "reviewMistakes",
   "mistakes",
+  "recording",
   "settings",
   "import",
   "profile",
@@ -147,12 +150,14 @@ function Shell() {
         ) : null}
 
         {route.name === "settings" ? (
-          <SettingsPage onBack={goHome} />
+          <SettingsPage onBack={goHome} onOpenRecording={() => navigate({ name: "recording" })} />
         ) : null}
+
+        {route.name === "recording" ? <RecordingPage onBack={goHome} /> : null}
 
         {route.name === "import" ? <ImportPage onBack={goHome} /> : null}
 
-        {route.name === "profile" ? <ProfilePage onBack={goHome} /> : null}
+        {route.name === "profile" ? <ProfilePage onBack={goHome} onOpenRecording={() => navigate({ name: "recording" })} /> : null}
       </main>
       <SiteFooter />
     </div>

@@ -1,4 +1,5 @@
 import type { SentenceQuestion, WordQuestion } from "../types/question";
+import { getRecording } from "./recordingStorage";
 import {
   DEFAULT_SPEECH_RATE_CONFIG,
   resolveSpeechRate,
@@ -73,6 +74,7 @@ export function stopSpeech(): void {
 }
 
 let currentAudio: HTMLAudioElement | null = null;
+let playbackVersion = 0;
 
 function stopAudio(): void {
   if (currentAudio) {
@@ -88,6 +90,7 @@ function stopAudio(): void {
 
 /** 同時停止音檔與 TTS，確保不會重疊播放。 */
 export function stopAllAudio(): void {
+  playbackVersion++;
   stopAudio();
   stopSpeech();
 }
@@ -159,7 +162,7 @@ export interface PlayOptions {
 
 /**
  * 播放題目音聲。
- * 優先順序：已授權音檔 → Web Speech API（ja-JP）機器語音。
+ * 優先順序：玩家自行錄製的語音 → 已授權音檔 → Web Speech API（ja-JP）機器語音。
  * 播放失敗不會拋出例外，遊戲流程不中斷。
  */
 export async function playQuestionAudio(
@@ -167,12 +170,29 @@ export async function playQuestionAudio(
   options: PlayOptions,
 ): Promise<SpeechQuality> {
   const text = speechTextFor(question);
+  stopAllAudio();
+  const version = playbackVersion;
+  const storedAudio = await getRecording(question.id);
+  if (version !== playbackVersion) return "unavailable";
+  // 1. 優先播放玩家自行錄製的語音。
+  const playerAudio = storedAudio ?? question.playerAudio;
+  if (playerAudio) {
+    try {
+      const result = await playAudioFile(playerAudio);
+      if (result === "audio-file") return result;
+      // 錄音檔損毀或無法播放時，回退到下一優先順序。
+    } catch {
+      /* 靜默回退 */
+    }
+  }
+  // 2. 已授權音檔。
   const audioUrl = options.useAudioFiles ? question.audio : null;
   if (audioUrl) {
     // 真人／外部音檔：不套用 TTS 語速設定。
     const result = await playAudioFile(audioUrl);
     if (result === "audio-file") return result;
   }
+  // 3. Web Speech API（ja-JP）機器語音。
   const config = options.speechRateConfig ?? DEFAULT_SPEECH_RATE_CONFIG;
   const { rate } = resolveSpeechRate(question, config);
   return playTts(text, rate);
